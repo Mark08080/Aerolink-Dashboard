@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="ระบบตรวจวัดคุณภาพอากาศ มหาวิทยาลัยราชภัฏภูเก็ต — PM2.5, อุณหภูมิ, ความชื้น แบบเรียลไทม์">
+    <meta name="theme-color" content="#060b12">
+    <title>PKRU Air Quality — ระบบตรวจวัดคุณภาพอากาศ มรภ.ภูเก็ต</title>
+    <!-- ธีม: ตั้งก่อนวาดหน้า กันจอกระพริบ (ใช้ค่าเดียวกับแดชบอร์ด 'pkru_aqm_theme') -->
+    <script>(function(){var t='dark';try{var s=localStorage.getItem('pkru_aqm_theme');t=(s==='light'||s==='dark')?s:(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch(e){}document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==='light'?'#f4f7f5':'#060b12'})();</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="weather-forecast.css?v=20261005a">
+    <link rel="stylesheet" href="site.css?v=20261011b">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <script>try{if(localStorage.getItem('pkru_lang')==='en')document.documentElement.classList.add('i18n-pending')}catch(e){}</script>
+    <style>.i18n-pending body{opacity:0;animation:i18nShow 0s 1.2s forwards}@keyframes i18nShow{to{opacity:1}}</style>
+</head>
+<body>
+
+    <!-- Tubelight Navbar (อยู่นอก .hero เพื่อไม่ให้ถูกทับตอนเลื่อน) -->
+    <nav class="navpill" id="navpill" aria-label="เมนูหลัก">
+        <a href="#top" class="active">หน้าแรก</a>
+        <a href="#forecast">พยากรณ์</a>
+        <a href="#stations">จุดตรวจวัด</a>
+        <a href="#pm25">ความรู้</a>
+        <a href="#about">เกี่ยวกับ</a>
+        <a href="#team">ทีม</a>
+    </nav>
+
+    <!-- ===== Hero (Aurora Background) ===== -->
+    <header class="hero" id="top">
+        <img class="hero-photo" src="hero-bg.jpg" alt="" aria-hidden="true">
+        <div class="aurora" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>
+        <div class="hero-veil" aria-hidden="true"></div>
+
+        <div class="wrap">
+            <!-- Tubelight Navbar -->
+            <div class="topnav">
+                <a href="#top" class="brand"><img src="favicon.svg" alt="" width="30" height="30"><span>PKRU Air Quality</span></a>
+                <div class="nav-actions">
+                    <div class="lang-switch" role="group" aria-label="ภาษา">
+                        <button type="button" data-lang-btn="th" aria-pressed="true" class="active">TH</button>
+                        <button type="button" data-lang-btn="en" aria-pressed="false">EN</button>
+                    </div>
+                    <button type="button" class="icon-btn" id="themeToggle" aria-label="เปลี่ยนเป็นแผนที่สว่าง">
+                        <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+                        <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+                    </button>
+                    <a href="dashboard.html" class="btn btn-primary btn-sm shiny nav-cta">แดชบอร์ด
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </a>
+                </div>
+            </div>
+
+            <div class="hero-grid">
+                <div class="hero-copy">
+                    <div class="live-badge"><span class="pulse-dot" aria-hidden="true"></span><span class="shimmer">LIVE · 3 จุดตรวจวัด</span></div>
+                    <h1 class="hero-title">รู้คุณภาพอากาศ<br><span class="accent">ก่อนออกจากอาคาร</span></h1>
+                    <p class="hero-desc">ตรวจสอบ PM2.5 อุณหภูมิ และความชื้นจาก 3 จุดสำคัญในมหาวิทยาลัย เพื่อวางแผนกิจกรรมได้อย่างมั่นใจ</p>
+                    <div class="hero-actions">
+                        <a href="dashboard.html" class="btn btn-primary shiny">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                            ดูแผนที่สด
+                        </a>
+                        <a href="#forecast" class="btn btn-ghost">พยากรณ์ล่วงหน้า</a>
+                    </div>
+                    <ul class="hero-checks">
+                        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>อัปเดตทุก 30 วินาที</li>
+                        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>เกณฑ์กรมควบคุมมลพิษ 2566</li>
+                        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>แจ้งเตือนผ่าน Discord · LINE · Telegram</li>
+                    </ul>
+                </div>
+
+                <!-- Live card (Glowing Effect) -->
+                <aside class="live-card glow" id="pm25Quick" aria-label="สรุปคุณภาพอากาศล่าสุด">
+                    <div class="live-head">
+                        <span><i></i>สถานะล่าสุด</span>
+                        <span class="mono" id="liveTime"></span>
+                    </div>
+                    <div class="gauge">
+                        <svg viewBox="0 0 220 130" aria-hidden="true">
+                            <path class="seg" d="M20 115 A90 90 0 0 1 200 115" pathLength="100" stroke="#22d3ee" stroke-dasharray="14 100"/>
+                            <path class="seg" d="M20 115 A90 90 0 0 1 200 115" pathLength="100" stroke="#10b981" stroke-dasharray="9 100" stroke-dashoffset="-15"/>
+                            <path class="seg dim" d="M20 115 A90 90 0 0 1 200 115" pathLength="100" stroke="#eab308" stroke-dasharray="11.5 100" stroke-dashoffset="-25"/>
+                            <path class="seg dim" d="M20 115 A90 90 0 0 1 200 115" pathLength="100" stroke="#f97316" stroke-dasharray="36.5 100" stroke-dashoffset="-37.5"/>
+                            <path class="seg dim" d="M20 115 A90 90 0 0 1 200 115" pathLength="100" stroke="#f43f5e" stroke-dasharray="24 100" stroke-dashoffset="-75"/>
+                            <circle id="gaugeMarker" cx="0" cy="0" r="9" style="transform: translate(20px, 115px)"/>
+                        </svg>
+                        <div class="gauge-center">
+                            <span class="pm25-value" id="pm25Value">--</span>
+                            <span class="pm25-unit">μg/m³ · ค่าเฉลี่ย PM2.5</span>
+                        </div>
+                    </div>
+                    <div class="status-box" id="pm25Status">
+                        <span class="status-icon" id="statusIcon"></span>
+                        <div class="status-copy">
+                            <strong class="status-level" id="statusLevel"></strong>
+                            <span class="status-text" id="statusText">กำลังเชื่อมต่อเซนเซอร์...</span>
+                        </div>
+                    </div>
+                    <ul class="station-list" aria-label="ค่า PM2.5 รายจุด">
+                        <li data-node="node2"><i></i><span>คณะวิทยาศาสตร์และเทคโนโลยี</span><b>--</b></li>
+                        <li data-node="node3"><i></i><span>คณะมนุษยศาสตร์และสังคมศาสตร์</span><b>--</b></li>
+                        <li data-node="node4"><i></i><span>คณะวิทยาการจัดการ</span><b>--</b></li>
+                    </ul>
+                    <div class="live-foot">
+                        <a href="https://epo03.pcd.go.th/th/news/detail/154265/" target="_blank" rel="noopener noreferrer">มาตรฐาน PM2.5 <span aria-hidden="true">↗</span></a>
+                        <a href="dashboard.html">ดูรายละเอียดทั้งหมด →</a>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===== Logo Marquee ===== -->
+    <div class="marquee" aria-label="เทคโนโลยีและแหล่งข้อมูลที่ใช้">
+        <div class="marquee-track" aria-hidden="true">
+            <span>PMS7003</span><span>✦</span><span>SHTC3</span><span>✦</span><span>BH1750</span><span>✦</span><span>ESP32</span><span>✦</span><span>MQTT</span><span>✦</span><span>INFLUXDB</span><span>✦</span><span>AEROLINK API</span><span>✦</span><span>CLOUDFLARE</span><span>✦</span><span>AIR4THAI</span><span>✦</span><span>GISTDA</span><span>✦</span><span>OPEN-METEO</span><span>✦</span><span>DISCORD</span><span>✦</span><span>LINE</span><span>✦</span><span>TELEGRAM</span><span>✦</span>
+            <span>PMS7003</span><span>✦</span><span>SHTC3</span><span>✦</span><span>BH1750</span><span>✦</span><span>ESP32</span><span>✦</span><span>MQTT</span><span>✦</span><span>INFLUXDB</span><span>✦</span><span>AEROLINK API</span><span>✦</span><span>CLOUDFLARE</span><span>✦</span><span>AIR4THAI</span><span>✦</span><span>GISTDA</span><span>✦</span><span>OPEN-METEO</span><span>✦</span><span>DISCORD</span><span>✦</span><span>LINE</span><span>✦</span><span>TELEGRAM</span><span>✦</span>
+        </div>
+        <p class="sr-only">PMS7003, SHTC3, BH1750, ESP32, MQTT, InfluxDB, Aerolink API, Cloudflare, Air4Thai, GISTDA, Open-Meteo, Discord, LINE, Telegram</p>
+    </div>
+
+    <main>
+        <!-- ===== พยากรณ์อากาศและฝุ่น PM2.5 (weather-forecast.js สร้างเนื้อหาในกล่องนี้) ===== -->
+        <section class="forecast-section" id="forecast" aria-labelledby="forecastTitle">
+            <div class="forecast-container" id="pkruForecast"></div>
+        </section>
+
+        <!-- ===== Bento Grid: จุดตรวจวัด ===== -->
+        <section class="section" id="stations">
+            <div class="wrap">
+                <div class="section-head reveal">
+                    <span class="eyebrow">Campus sensors</span>
+                    <h2 class="section-title">จุดตรวจวัดทั่ว Campus</h2>
+                    <p class="section-sub">ติดตั้งเซ็นเซอร์ตรวจวัดคุณภาพอากาศ 3 จุดทั่วมหาวิทยาลัย เพื่อให้ข้อมูลแบบเรียลไทม์</p>
+                </div>
+                <div class="bento">
+                    <div class="card map-tile span2 row2 reveal">
+                        <svg class="map-art" viewBox="0 0 560 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                            <defs><pattern id="mapGrid" width="28" height="28" patternUnits="userSpaceOnUse"><path class="grid-line" d="M28 0H0V28" fill="none"/></pattern></defs>
+                            <rect width="560" height="440" fill="url(#mapGrid)"/>
+                            <path class="road" d="M-10 300 C120 260 200 320 300 280 S470 200 580 230" fill="none" stroke-width="14" stroke-linecap="round"/>
+                            <path class="road" d="M180 -10 C200 120 170 260 240 460" fill="none" stroke-width="10"/>
+                            <rect class="block" x="120" y="90" width="70" height="44" rx="6"/>
+                            <rect class="block" x="300" y="120" width="96" height="56" rx="6"/>
+                            <rect class="block" x="360" y="300" width="80" height="50" rx="6"/>
+                            <rect class="block" x="70" y="330" width="90" height="46" rx="6"/>
+                        </svg>
+                        <div class="mini-map" id="miniMap" role="region" aria-label="แผนที่จุดตรวจวัดใน มรภ.ภูเก็ต"></div>
+                        <div class="mini-map-veil" aria-hidden="true"></div>
+                        <div class="map-tile-foot">
+                            <div><strong>แผนที่ Campus</strong><span>3 จุดตรวจวัด · ค่า PM2.5 ล่าสุด</span></div>
+                            <a href="dashboard.html">เปิดแผนที่ →</a>
+                        </div>
+                    </div>
+
+                    <div class="card tile span2 reveal">
+                        <div class="tile-row">
+                            <span class="tile-icon ti-pm"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="6" cy="8" r="2"/><circle cx="18" cy="9" r="2.5"/><circle cx="8" cy="17" r="1.5"/><circle cx="17" cy="17" r="2"/></svg></span>
+                            <span class="tile-value" id="tilePm">--<small>μg/m³</small></span>
+                        </div>
+                        <h3>PM2.5</h3>
+                        <p>วัดค่าฝุ่นละอองขนาดเล็กแบบเรียลไทม์ พร้อมแจ้งเตือนเมื่อเกินเกณฑ์</p>
+                    </div>
+                    <div class="card tile reveal">
+                        <span class="tile-icon ti-temp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="10" y="3" width="4" height="13" rx="2"/><circle cx="12" cy="18" r="3.5"/></svg></span>
+                        <span class="tile-value" id="tileTemp">--<small>°C</small></span>
+                        <h3>อุณหภูมิ</h3>
+                        <p>ตรวจวัดอุณหภูมิอากาศรอบบริเวณตึกแต่ละคณะ</p>
+                    </div>
+                    <div class="card tile reveal">
+                        <span class="tile-icon ti-hum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2C12 2 4 12 4 17a8 8 0 0016 0c0-5-8-15-8-15z"/></svg></span>
+                        <span class="tile-value" id="tileHum">--<small>%RH</small></span>
+                        <h3>ความชื้น</h3>
+                        <p>วัดความชื้นสัมพัทธ์ในอากาศ เพื่อประเมินสภาพอากาศโดยรวม</p>
+                    </div>
+
+                    <div class="card tile discord-tile span4 glow reveal">
+                        <div class="tile-row">
+                            <span class="tile-icon ti-discord"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg></span>
+                            <div>
+                                <h3>รับการแจ้งเตือน</h3>
+                                <p>รับการแจ้งเตือนอัตโนมัติผ่าน Discord, LINE หรือ Telegram เมื่อคุณภาพอากาศอยู่ในระดับอันตราย</p>
+                            </div>
+                        </div>
+                        <div class="alert-btns">
+                            <a href="https://discord.gg/xK8syp7cuG" target="_blank" rel="noopener noreferrer" class="btn btn-discord">เข้าร่วม Discord</a>
+                            <a href="https://line.me/R/ti/p/@150qasby" target="_blank" rel="noopener noreferrer" class="btn btn-line">เพิ่มเพื่อน LINE</a>
+                            <a href="https://t.me/aerolink_pm25" target="_blank" rel="noopener noreferrer" class="btn btn-telegram">เข้าร่วม Telegram</a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AQI scale -->
+                <div class="card aqi-card reveal">
+                    <div class="aqi-card-head">
+                        <h3>มาตรฐานสีคุณภาพอากาศ (PM2.5)</h3>
+                        <span>μg/m³ · กรมควบคุมมลพิษ 2566</span>
+                    </div>
+                    <div class="aqi-track">
+                        <div class="aqi-bar" aria-hidden="true"><span style="background:#22d3ee"></span><span style="background:#10b981"></span><span style="background:#eab308"></span><span style="background:#f97316"></span><span style="background:#f43f5e"></span></div>
+                        <span class="aqi-marker" id="aqiMarker" aria-hidden="true"></span>
+                    </div>
+                    <div class="aqi-labels">
+                        <div><strong style="color: var(--ink-vgood)">ดีมาก</strong><small>0–15.0</small></div>
+                        <div><strong style="color: var(--ink-good)">ดี</strong><small>15.1–25.0</small></div>
+                        <div><strong style="color: var(--ink-mod)">ปานกลาง</strong><small>25.1–37.5</small></div>
+                        <div><strong style="color: var(--ink-usg)">เริ่มมีผลกระทบ</strong><small>37.6–75.0</small></div>
+                        <div><strong style="color: var(--ink-bad)">มีผลต่อสุขภาพ</strong><small>&gt;75.0</small></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== ความรู้เรื่อง PM2.5 ===== -->
+        <section class="section" id="pm25">
+            <div class="wrap">
+                <div class="section-head reveal">
+                    <span class="eyebrow">PM2.5 101</span>
+                    <h2 class="section-title">รู้จักฝุ่น PM2.5</h2>
+                    <p class="section-sub">ฝุ่นจิ๋วที่มองไม่เห็นแต่เข้าถึงปอดได้ลึก รู้ไว้เพื่อดูแลตัวเองและคนรอบข้างเมื่อค่าฝุ่นสูง</p>
+                </div>
+
+                <div class="pk-intro">
+                    <div class="card pk-what reveal">
+                        <h3>PM2.5 คืออะไร</h3>
+                        <p>ฝุ่นละอองขนาดไม่เกิน 2.5 ไมครอน (µm) ลอยอยู่ในอากาศได้นานและไปได้ไกล เล็กจนขนจมูกกรองไม่ได้</p>
+                        <ul class="pk-facts">
+                            <li><b>~25×</b><span>เล็กกว่าความกว้างของเส้นผมราว 20–30 เท่า</span></li>
+                            <li><b>ปอด</b><span>เข้าไปถึงถุงลมปอด และบางส่วนผ่านเข้ากระแสเลือดได้</span></li>
+                            <li><b>µg/m³</b><span>วัดเป็นไมโครกรัมต่อลูกบาศก์เมตร ยิ่งตัวเลขสูง ฝุ่นในอากาศยิ่งมาก</span></li>
+                        </ul>
+                    </div>
+                    <figure class="card pk-scale reveal">
+                        <svg viewBox="0 0 360 236" role="img" aria-label="เทียบขนาด เส้นผม 70 ไมครอน PM10 และ PM2.5">
+                            <circle class="pk-hair" cx="112" cy="112" r="105"/>
+                            <text class="pk-t" x="112" y="106" text-anchor="middle">เส้นผม</text>
+                            <text class="pk-ts" x="112" y="128" text-anchor="middle">~70 µm</text>
+                            <circle class="pk-p10" cx="262" cy="154" r="15"/>
+                            <text class="pk-t" x="262" y="200" text-anchor="middle">PM10</text>
+                            <text class="pk-ts" x="262" y="220" text-anchor="middle">10 µm</text>
+                            <circle class="pk-p25" cx="326" cy="165" r="3.75"/>
+                            <text class="pk-t" x="326" y="200" text-anchor="middle">PM2.5</text>
+                            <text class="pk-ts" x="326" y="220" text-anchor="middle">2.5 µm</text>
+                        </svg>
+                        <figcaption>เทียบขนาดตามสัดส่วนจริง</figcaption>
+                    </figure>
+                </div>
+
+                <div class="pk-grid3">
+                    <div class="card pk-card reveal">
+                        <span class="pk-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3-2 4-2 7a2 2 0 004 0c0-1-.5-2-1-2.5C15 9 17 11 17 14a5 5 0 01-10 0c0-4 4-6 5-11z"/></svg></span>
+                        <h3>มาจากไหน</h3>
+                        <ul>
+                            <li>ไอเสียรถยนต์ โดยเฉพาะเครื่องยนต์ดีเซล</li>
+                            <li>การเผาในที่โล่ง เผาขยะ เผาเศษพืช และไฟป่า</li>
+                            <li>โรงงานอุตสาหกรรม การผลิตไฟฟ้า และการก่อสร้าง</li>
+                            <li>หมอกควันข้ามแดน ภาคใต้รวมถึงภูเก็ตมักได้รับควันจากไฟป่าในอินโดนีเซียช่วงราว ส.ค.–ต.ค.</li>
+                            <li>ในบ้าน: บุหรี่ ธูป และควันจากการทำอาหาร</li>
+                        </ul>
+                    </div>
+                    <div class="card pk-card reveal">
+                        <span class="pk-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v7M12 11c-2 0-3 1-4 3-1.5 3-2 6-4 6-1 0-1-2-1-4 0-5 3-9 5-9M12 11c2 0 3 1 4 3 1.5 3 2 6 4 6 1 0 1-2 1-4 0-5-3-9-5-9"/></svg></span>
+                        <h3>ผลต่อสุขภาพ</h3>
+                        <p class="pk-sub">ระยะสั้น</p>
+                        <ul>
+                            <li>ระคายเคืองตา จมูก คอ ไอ จาม</li>
+                            <li>หายใจลำบาก หอบหืดหรือภูมิแพ้กำเริบ</li>
+                        </ul>
+                        <p class="pk-sub">ระยะยาว</p>
+                        <ul>
+                            <li>เพิ่มความเสี่ยงโรคปอด โรคหัวใจ และหลอดเลือดสมอง</li>
+                            <li>องค์การอนามัยโลกจัดฝุ่นละอองในอากาศเป็นสารก่อมะเร็งปอด</li>
+                        </ul>
+                    </div>
+                    <div class="card pk-card reveal">
+                        <span class="pk-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-1a5 5 0 0110 0v1"/><circle cx="17" cy="9" r="2.2"/><path d="M15 20v-.5a3.5 3.5 0 016 0v.5"/></svg></span>
+                        <h3>กลุ่มเสี่ยง</h3>
+                        <ul>
+                            <li>เด็กเล็ก</li>
+                            <li>ผู้สูงอายุ</li>
+                            <li>หญิงตั้งครรภ์</li>
+                            <li>ผู้มีโรคประจำตัว เช่น โรคหอบหืด ภูมิแพ้ ปอด หรือหัวใจ</li>
+                            <li>ผู้ที่ทำงานหรือออกกำลังกายกลางแจ้งเป็นเวลานาน</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="card pk-advice reveal">
+                    <div class="pk-advice-head">
+                        <h3>ควรทำอย่างไรในแต่ละระดับ</h3>
+                        <span>คำแนะนำกรมอนามัย · เกณฑ์กรมควบคุมมลพิษ 2566</span>
+                    </div>
+                    <div class="pk-cols" aria-hidden="true"><span>ระดับ (µg/m³)</span><span>ประชาชนทั่วไป</span><span>กลุ่มเสี่ยง</span></div>
+                    <div class="pk-level" data-level="very-good" style="--lv:#22d3ee">
+                        <div class="pk-lv"><strong>ดีมาก</strong><small>0–15.0</small><em class="pk-now">ตอนนี้</em></div>
+                        <p><span class="pk-who">ประชาชนทั่วไป</span>ทำกิจกรรมกลางแจ้งได้ตามปกติ</p>
+                        <p><span class="pk-who">กลุ่มเสี่ยง</span>ทำกิจกรรมได้ตามปกติ</p>
+                    </div>
+                    <div class="pk-level" data-level="good" style="--lv:#10b981">
+                        <div class="pk-lv"><strong>ดี</strong><small>15.1–25.0</small><em class="pk-now">ตอนนี้</em></div>
+                        <p><span class="pk-who">ประชาชนทั่วไป</span>ทำกิจกรรมกลางแจ้งได้ตามปกติ</p>
+                        <p><span class="pk-who">กลุ่มเสี่ยง</span>หลีกเลี่ยงกิจกรรมหรือการออกกำลังกายกลางแจ้ง และเฝ้าระวังสุขภาพตนเอง</p>
+                    </div>
+                    <div class="pk-level" data-level="moderate" style="--lv:#eab308">
+                        <div class="pk-lv"><strong>ปานกลาง</strong><small>25.1–37.5</small><em class="pk-now">ตอนนี้</em></div>
+                        <p><span class="pk-who">ประชาชนทั่วไป</span>หลีกเลี่ยงกิจกรรมกลางแจ้ง และเฝ้าระวังสุขภาพตนเอง</p>
+                        <p><span class="pk-who">กลุ่มเสี่ยง</span>ลดเวลาอยู่กลางแจ้ง สวมหน้ากากป้องกันฝุ่นทุกครั้งเมื่อออกนอกอาคาร หากมีอาการผิดปกติให้รีบพบแพทย์</p>
+                    </div>
+                    <div class="pk-level" data-level="unhealthy-sg" style="--lv:#f97316">
+                        <div class="pk-lv"><strong>เริ่มมีผลกระทบ</strong><small>37.6–75.0</small><em class="pk-now">ตอนนี้</em></div>
+                        <p><span class="pk-who">ประชาชนทั่วไป</span>ลดกิจกรรมกลางแจ้ง สวมหน้ากากป้องกันฝุ่นทุกครั้งเมื่อออกนอกอาคาร</p>
+                        <p><span class="pk-who">กลุ่มเสี่ยง</span>ลดเวลาอยู่กลางแจ้ง สวมหน้ากาก สังเกตอาการตนเอง ผู้มีโรคประจำตัวเตรียมยาและอุปกรณ์ให้พร้อม</p>
+                    </div>
+                    <div class="pk-level" data-level="unhealthy" style="--lv:#f43f5e">
+                        <div class="pk-lv"><strong>มีผลต่อสุขภาพ</strong><small>มากกว่า 75.0</small><em class="pk-now">ตอนนี้</em></div>
+                        <p><span class="pk-who">ประชาชนทั่วไป</span>งดกิจกรรมกลางแจ้ง อยู่ในห้องปลอดฝุ่น สวมหน้ากากป้องกันฝุ่นทุกครั้งเมื่อออกนอกอาคาร</p>
+                        <p><span class="pk-who">กลุ่มเสี่ยง</span>งดออกนอกอาคาร อยู่ในห้องปลอดฝุ่น หากมีอาการผิดปกติให้รีบพบแพทย์</p>
+                    </div>
+                    <p class="pk-note">เกณฑ์ระดับคิดจากค่าเฉลี่ย 24 ชั่วโมง ค่าบนเว็บนี้เป็นค่าล่าสุดจากเซนเซอร์ ใช้เพื่อเฝ้าระวังเบื้องต้น ระดับที่มีป้าย "ตอนนี้" คือระดับของค่าเฉลี่ยทุกจุดตรวจวัดล่าสุด</p>
+                </div>
+
+                <div class="pk-tips-head reveal"><h3>ป้องกันตัวเองอย่างไร</h3></div>
+                <div class="pk-tips">
+                    <div class="card pk-tip reveal">
+                        <span class="pk-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18.5h4M9 10.5l2 2 4-4"/></svg></span>
+                        <strong>เช็กค่าฝุ่นก่อนออกจากบ้าน</strong>
+                        <span>ดูค่าล่าสุดบนเว็บนี้ หรือแอป Air4Thai ของกรมควบคุมมลพิษ</span>
+                    </div>
+                    <div class="card pk-tip reveal">
+                        <span class="pk-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9c3-1 5-2 8-2s5 1 8 2v3c0 4-4 7-8 7s-8-3-8-7z"/><path d="M8 12h8M9 15h6M4 9 2 8M20 9l2-1"/></svg></span>
+                        <strong>สวมหน้ากาก N95 ให้แนบสนิท</strong>
+                        <span>กรอง PM2.5 ได้ดีที่สุด หน้ากากอนามัยทั่วไปกรองได้บางส่วน หน้ากากผ้าแทบกรองไม่ได้</span>
+                    </div>
+                    <div class="card pk-tip reveal">
+                        <span class="pk-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M9 20v-5h6v5"/></svg></span>
+                        <strong>ปิดประตูหน้าต่างเมื่อฝุ่นสูง</strong>
+                        <span>ใช้เครื่องฟอกอากาศที่มีแผ่นกรอง HEPA ในห้องที่อยู่นาน เช่น ห้องนอน</span>
+                    </div>
+                    <div class="card pk-tip reveal">
+                        <span class="pk-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="4.5" r="2"/><path d="M8 21l3-6 3 2v5M6 12l3-4 4 1 3 3 3 1"/></svg></span>
+                        <strong>เลี่ยงออกกำลังกายกลางแจ้ง</strong>
+                        <span>ขณะออกกำลังกายเราหายใจแรงและลึกขึ้น จึงสูดฝุ่นเข้าไปมากกว่าปกติ ย้ายไปออกกำลังกายในร่มแทน</span>
+                    </div>
+                    <div class="card pk-tip reveal">
+                        <span class="pk-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/><path d="M9 14c0-2 1.5-2 1.5-4M13 14c0-2 1.5-2 1.5-4"/></svg></span>
+                        <strong>ไม่เพิ่มฝุ่นเอง</strong>
+                        <span>งดเผาขยะและเศษใบไม้ ไม่สูบบุหรี่หรือจุดธูปในอาคาร และดับเครื่องยนต์เมื่อจอดรถ</span>
+                    </div>
+                    <div class="card pk-tip reveal">
+                        <span class="pk-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.5-7 10-7 10z"/><path d="M8 12h2l1-2 2 4 1-2h2"/></svg></span>
+                        <strong>สังเกตอาการ</strong>
+                        <span>หากไอ หายใจลำบาก แน่นหน้าอก ใจสั่น หรือเวียนศีรษะ ควรรีบพบแพทย์</span>
+                    </div>
+                </div>
+
+                <div class="card pk-std reveal">
+                    <h3>เกณฑ์มาตรฐาน PM2.5</h3>
+                    <div class="pk-std-grid">
+                        <div><span>ประเทศไทย · เฉลี่ย 24 ชม.</span><b>37.5</b><small>µg/m³ (ใช้ตั้งแต่ 1 มิ.ย. 2566 เดิม 50)</small></div>
+                        <div><span>ประเทศไทย · เฉลี่ยรายปี</span><b>15</b><small>µg/m³ (เดิม 25)</small></div>
+                        <div><span>องค์การอนามัยโลก · เฉลี่ย 24 ชม.</span><b>15</b><small>µg/m³ (แนวทางปี 2021)</small></div>
+                        <div><span>องค์การอนามัยโลก · เฉลี่ยรายปี</span><b>5</b><small>µg/m³ (แนวทางปี 2021)</small></div>
+                    </div>
+                    <p class="pk-src">ที่มา: <a href="https://www.onep.go.th/?p=65360" target="_blank" rel="noopener noreferrer">สำนักงานนโยบายและแผนทรัพยากรธรรมชาติและสิ่งแวดล้อม</a> · <a href="https://www.who.int/publications/i/item/9789240034228" target="_blank" rel="noopener noreferrer">WHO Global Air Quality Guidelines 2021</a> · คำแนะนำด้านสุขภาพจากกรมอนามัย กระทรวงสาธารณสุข</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== Animated Beam: การทำงานของระบบ ===== -->
+        <section class="section" id="how">
+            <div class="wrap">
+                <div class="section-head center reveal">
+                    <span class="eyebrow">How it works</span>
+                    <h2 class="section-title">จากเซนเซอร์ถึงหน้าจอคุณ</h2>
+                </div>
+                <div class="beam-flow reveal">
+                    <div class="beam-node">
+                        <span class="beam-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3"/></svg></span>
+                        <strong>เซนเซอร์ 3 จุด</strong><span>PMS7003 · SHTC3 · BH1750</span>
+                    </div>
+                    <span class="beam-line" aria-hidden="true"></span>
+                    <div class="beam-node">
+                        <span class="beam-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5a10 10 0 0114 0M8.5 16a5 5 0 017 0M2 9a14 14 0 0120 0"/><circle cx="12" cy="19.5" r="1"/></svg></span>
+                        <strong>ESP32</strong><span>ส่งผ่าน WiFi ทุก 30 วินาที</span>
+                    </div>
+                    <span class="beam-line" aria-hidden="true"></span>
+                    <div class="beam-node">
+                        <span class="beam-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><circle cx="4" cy="6" r="1.8"/><circle cx="20" cy="6" r="1.8"/><circle cx="4" cy="18" r="1.8"/><circle cx="20" cy="18" r="1.8"/><path d="M5.6 7l4.3 3.6M18.4 7l-4.3 3.6M5.6 17l4.3-3.6M18.4 17l-4.3-3.6"/></svg></span>
+                        <strong>MQTT</strong><span>Mosquitto broker</span>
+                    </div>
+                    <span class="beam-line" aria-hidden="true"></span>
+                    <div class="beam-node">
+                        <span class="beam-icon hub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13"/><path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></span>
+                        <strong>InfluxDB</strong><span>เก็บข้อมูลย้อนหลัง</span>
+                    </div>
+                    <span class="beam-line" aria-hidden="true"></span>
+                    <div class="beam-node">
+                        <span class="beam-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6 3 12l5 6M16 6l5 6-5 6M13.5 4l-3 16"/></svg></span>
+                        <strong>Aerolink API</strong><span>FastAPI + Cloudflare Tunnel</span>
+                    </div>
+                    <span class="beam-line" aria-hidden="true"></span>
+                    <div class="beam-outs">
+                        <span class="beam-out-label">แสดงผล</span>
+                        <a class="beam-out" href="dashboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>เว็บไซต์และแดชบอร์ด</a>
+                        <div class="beam-out is-static"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="m7 15 4-4 3 3 5-6"/></svg>Grafana (ผู้ดูแลระบบ)</div>
+                        <span class="beam-out-label">แจ้งเตือน</span>
+                        <a class="beam-out discord" href="https://discord.gg/xK8syp7cuG" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg>แจ้งเตือน Discord</a>
+                        <a class="beam-out line" href="https://line.me/R/ti/p/@150qasby" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 4C7 4 3 7.2 3 11.2c0 3.5 3.1 6.4 7.3 7l.7 2.3 2.5-2.2c4.3-.4 7.5-3.4 7.5-7.1C21 7.2 17 4 12 4z"/><path d="M8 9.5v3.5h2M12.5 9.5V13M15 13V9.5l2.5 3.5V9.5" stroke-linecap="round"/></svg>แจ้งเตือน LINE</a>
+                        <a class="beam-out telegram" href="https://t.me/aerolink_pm25" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4 3 11l6 2.5L19 7l-7.5 8 6 4.5z"/><path d="m9 13.5 1 5.5 2.5-3.5"/></svg>แจ้งเตือน Telegram</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== Historical Chart ===== -->
+        <section class="section" id="history">
+            <div class="wrap">
+                <div class="card chart-card reveal" id="weeklyCard">
+                    <div class="chart-top">
+                        <div>
+                            <span class="eyebrow">ข้อมูลย้อนหลัง</span>
+                            <h2>สถิติค่า PM2.5 รายสัปดาห์</h2>
+                            <p id="weeklyNote">กำลังรอข้อมูลย้อนหลังจาก InfluxDB…</p>
+                        </div>
+                        <div class="chart-legend"><span><i></i>PM2.5</span><span><i class="watch"></i>เกณฑ์เฝ้าระวัง (37.5)</span></div>
+                    </div>
+                    <div class="chart-body" id="weeklyBody">
+                        <svg viewBox="0 0 700 240" preserveAspectRatio="none" role="img" aria-label="กราฟค่าเฉลี่ย PM2.5 รายวัน ย้อนหลัง 7 วัน">
+                            <defs><linearGradient id="chartArea" x1="0" y1="0" x2="0" y2="1"><stop class="area-top" offset="0%"/><stop class="area-bot" offset="100%"/></linearGradient></defs>
+                            <line class="grid" x1="0" y1="60" x2="700" y2="60"/>
+                            <line class="threshold" id="weeklyThreshold" x1="0" y1="120" x2="700" y2="120"/>
+                            <line class="grid" x1="0" y1="180" x2="700" y2="180"/>
+                            <path id="weeklyArea" d="" fill="url(#chartArea)"/>
+                            <path class="line" id="weeklyLine" d=""/>
+                        </svg>
+                        <div class="chart-dots" id="weeklyDots" aria-hidden="true"></div>
+                    </div>
+                    <div class="chart-x" id="weeklyDays" aria-hidden="true"><span>จ.</span><span>อ.</span><span>พ.</span><span>พฤ.</span><span>ศ.</span><span>ส.</span><span>อา.</span></div>
+                    <div class="stat-row">
+                        <div class="stat"><b id="weeklyMin" style="color: var(--ink-good)">--</b><span>ค่าต่ำสุด</span></div>
+                        <div class="stat"><b id="weeklyAvg">--</b><span>ค่าเฉลี่ย</span></div>
+                        <div class="stat"><b id="weeklyMax" style="color: var(--ink-bad)">--</b><span>ค่าสูงสุด</span></div>
+                        <div class="stat"><b id="weeklyOver" style="color: var(--ink-mod)">--</b><span>เกินเกณฑ์</span></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== About (Animated Tabs) ===== -->
+        <section class="section" id="about">
+            <div class="wrap about-grid">
+                <div class="about-intro reveal">
+                    <span class="eyebrow">เกี่ยวกับโครงการ</span>
+                    <h2 class="section-title">ระบบเฝ้าระวังคุณภาพอากาศ<br>Smart Campus PKRU</h2>
+                    <p class="section-sub">โครงงานพัฒนาระบบตรวจวัดและแจ้งเตือนคุณภาพอากาศแบบเรียลไทม์ภายในมหาวิทยาลัยราชภัฏภูเก็ต เพื่อเฝ้าระวังและดูแลสุขภาพของนักศึกษา บุคลากร และประชาชนทั่วไป</p>
+                </div>
+                <div class="about-main reveal">
+                    <div class="tabs no-js" role="tablist" aria-label="เกี่ยวกับโครงการ" id="aboutTabs">
+                        <span class="tab-indicator" aria-hidden="true"></span>
+                        <button type="button" role="tab" id="tab-goal" aria-controls="panel-goal" aria-selected="true">วัตถุประสงค์</button>
+                        <button type="button" role="tab" id="tab-tech" aria-controls="panel-tech" aria-selected="false" tabindex="-1">เทคโนโลยีที่ใช้</button>
+                        <button type="button" role="tab" id="tab-scope" aria-controls="panel-scope" aria-selected="false" tabindex="-1">ขอบเขตการติดตั้ง</button>
+                    </div>
+                    <div class="card tab-panel" role="tabpanel" id="panel-goal" aria-labelledby="tab-goal">
+                        <ul class="goal-list">
+                            <li>เฝ้าระวังคุณภาพอากาศภายในมหาวิทยาลัยแบบเรียลไทม์</li>
+                            <li>แจ้งเตือนอัตโนมัติเมื่อค่าฝุ่นเกินเกณฑ์มาตรฐาน</li>
+                            <li>เก็บข้อมูลระยะยาวเพื่อการวิเคราะห์และวิจัย</li>
+                            <li>ส่งเสริมแนวคิด Smart Campus ของมหาวิทยาลัย</li>
+                            <li>ให้ข้อมูลคุณภาพอากาศที่เข้าถึงง่ายผ่านเว็บไซต์ ทั้งบนคอมพิวเตอร์และโทรศัพท์</li>
+                            <li>ช่วยให้นักศึกษาและบุคลากรวางแผนกิจกรรมกลางแจ้งได้อย่างปลอดภัย</li>
+                            <li>เปรียบเทียบค่าที่วัดได้กับแหล่งข้อมูลอ้างอิง เช่น กรมควบคุมมลพิษ และ GISTDA</li>
+                            <li>เป็นต้นแบบการใช้ IoT ต้นทุนต่ำ เพื่อการเรียนการสอนและต่อยอดสู่พื้นที่อื่น</li>
+                        </ul>
+                    </div>
+                    <div class="card tab-panel" role="tabpanel" id="panel-tech" aria-labelledby="tab-tech" hidden>
+                        <div class="tech-grid">
+                            <div><span>เซ็นเซอร์:</span><strong>PMS7003 (PM1.0 / PM2.5 / PM10) + SHTC3 (อุณหภูมิ/ความชื้น) + BH1750 (ความสว่าง)</strong></div>
+                            <div><span>ไมโครคอนโทรลเลอร์:</span><strong>ESP32 พร้อม WiFi</strong></div>
+                            <div><span>โปรโตคอล:</span><strong>MQTT สำหรับส่งข้อมูลแบบเรียลไทม์</strong></div>
+                            <div><span>ฐานข้อมูล:</span><strong>InfluxDB เก็บข้อมูลย้อนหลังทุกจุด</strong></div>
+                            <div><span>API:</span><strong>Aerolink API (FastAPI) ผ่าน Cloudflare Tunnel</strong></div>
+                            <div><span>แจ้งเตือน:</span><strong>Discord · LINE · Telegram</strong></div>
+                            <div><span>มาตรฐาน:</span><strong>อ้างอิงเกณฑ์ PM2.5 กรมควบคุมมลพิษ 2566</strong></div>
+                        </div>
+                    </div>
+                    <div class="card tab-panel" role="tabpanel" id="panel-scope" aria-labelledby="tab-scope" hidden>
+                        <ul class="scope-list">
+                            <li>คณะวิทยาศาสตร์และเทคโนโลยี</li>
+                            <li>คณะมนุษยศาสตร์และสังคมศาสตร์</li>
+                            <li>คณะวิทยาการจัดการ</li>
+                        </ul>
+                        <p class="scope-note">ส่งข้อมูลอัตโนมัติทุก 30 วินาที ตลอด 24 ชั่วโมง</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== Team ===== -->
+        <section class="section" id="team">
+            <div class="wrap">
+                <div class="section-head center reveal">
+                    <span class="eyebrow">ทีมผู้จัดทำ</span>
+                    <h2 class="section-title">ผู้พัฒนาโครงการ</h2>
+                    <p class="section-sub">สาขาวิชาวิทยาการคอมพิวเตอร์ คณะวิทยาศาสตร์และเทคโนโลยี<br>มหาวิทยาลัยราชภัฏภูเก็ต</p>
+                </div>
+                <div class="team-grid">
+                    <div class="card team-card lead reveal">
+                        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                        <span class="team-role">อาจารย์ที่ปรึกษา</span>
+                        <span class="team-name">ผศ.ดร.ทรงเกียรติ ภาวดี</span>
+                        <span class="team-dept">สาขาวิชาวิทยาการคอมพิวเตอร์</span>
+                    </div>
+                    <div class="card team-card reveal">
+                        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                        <span class="team-role">ผู้พัฒนา</span>
+                        <span class="team-name">นายศิรวิทย์ จันสุกศรี</span>
+                        <span class="team-dept">สาขาวิชาวิทยาการคอมพิวเตอร์</span>
+                    </div>
+                    <div class="card team-card reveal">
+                        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                        <span class="team-role">ผู้พัฒนา</span>
+                        <span class="team-name">นายปรมินทร์ ข้องรัก</span>
+                        <span class="team-dept">สาขาวิชาวิทยาการคอมพิวเตอร์</span>
+                    </div>
+                    <div class="card team-card reveal">
+                        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                        <span class="team-role">ผู้พัฒนา</span>
+                        <span class="team-name">นายอุมัร รูฟาฮี</span>
+                        <span class="team-dept">สาขาวิชาวิทยาการคอมพิวเตอร์</span>
+                    </div>
+                    <div class="card team-card reveal">
+                        <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                        <span class="team-role">ผู้พัฒนา</span>
+                        <span class="team-name">นายกิตติ</span>
+                        <span class="team-dept">สาขาวิชาวิทยาการคอมพิวเตอร์</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===== Footer (Big-text) ===== -->
+    <footer class="footer">
+        <div class="wrap">
+            <div class="footer-top">
+                <div class="footer-brand">
+                    <strong><img src="favicon.svg" alt="" width="26" height="26">PKRU Air Quality Monitor</strong>
+                    <p><strong>ข้อจำกัดความรับผิดชอบ:</strong> ข้อมูลที่แสดงในระบบนี้ได้มาจากเซ็นเซอร์ที่ติดตั้งภายในมหาวิทยาลัยราชภัฏภูเก็ต มีวัตถุประสงค์เพื่อการเฝ้าระวังเบื้องต้นเท่านั้น ไม่สามารถใช้อ้างอิงทางกฎหมายหรือการแพทย์ได้ เซ็นเซอร์ส่งข้อมูลทุก 30 วินาที ค่าที่แสดงอาจมีความคลาดเคลื่อนจากค่ามาตรฐานของกรมควบคุมมลพิษ</p>
+                </div>
+                <nav class="footer-links" aria-label="ลิงก์ท้ายเว็บ">
+                    <a href="dashboard.html">Dashboard</a>
+                    <a href="https://discord.gg/xK8syp7cuG" target="_blank" rel="noopener noreferrer">Discord</a>
+                    <a href="https://line.me/R/ti/p/@150qasby" target="_blank" rel="noopener noreferrer">LINE</a>
+                    <a href="https://t.me/aerolink_pm25" target="_blank" rel="noopener noreferrer">Telegram</a>
+                    <a href="https://www.pkru.ac.th" target="_blank" rel="noopener noreferrer">มรภ.ภูเก็ต</a>
+                </nav>
+            </div>
+            <div class="footer-bottom">
+                <p>© 2026 PKRU Air Quality Monitor — มหาวิทยาลัยราชภัฏภูเก็ต | พัฒนาเป็นส่วนหนึ่งของโครงงานสาขาวิชาวิทยาการคอมพิวเตอร์</p>
+            </div>
+            <div class="big-word" aria-hidden="true">PKRU AIR</div>
+        </div>
+    </footer>
+
+    <!-- ===== Mobile tab bar ===== -->
+    <nav class="tabbar" id="tabbar" aria-label="เมนูหลัก (มือถือ)">
+        <a href="#top" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>หน้าแรก</a>
+        <a href="dashboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>แผนที่</a>
+        <a href="#forecast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 000-8 6 6 0 00-11.6 1.6A3.3 3.3 0 007 18z"/></svg>พยากรณ์</a>
+        <a href="#about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>เกี่ยวกับ</a>
+    </nav>
+
+    <script src="i18n.js?v=20261011b"></script>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <script src="config.js?v=20261007a"></script>
+    <script src="api.js?v=20260930c"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="site.js?v=20261005r2"></script>
+    <script>
+        // ===== PM2.5 Quick View =====
+        function getAQILevel(pm25) {
+            if (pm25 <= 15.0) return { color: '#22d3ee', level: 'very-good', label: 'ดีมาก', advice: 'ทำกิจกรรมกลางแจ้งได้ตามปกติ' };
+            if (pm25 <= 25.0) return { color: '#10b981', level: 'good', label: 'ดี', advice: 'ทำกิจกรรมกลางแจ้งได้ตามปกติ' };
+            if (pm25 <= 37.5) return { color: '#eab308', level: 'moderate', label: 'ปานกลาง', advice: 'ผู้มีโรคประจำตัวควรระวัง' };
+            if (pm25 <= 75.0) return { color: '#f97316', level: 'unhealthy-sg', label: 'เริ่มมีผลกระทบ', advice: 'ควรสวมหน้ากากอนามัย' };
+            return { color: '#f43f5e', level: 'unhealthy', label: 'มีผลต่อสุขภาพ', advice: 'งดกิจกรรมกลางแจ้ง ปิดหน้าต่าง' };
+        }
+
+        function getAirStatusIcon(level) {
+            const faces = {
+                'very-good': '<circle cx="16" cy="16" r="10"/><path d="M12 13h.1M20 13h.1M11.5 19c2.5 3 6.5 3 9 0"/>',
+                good: '<circle cx="16" cy="16" r="10"/><path d="M12 13h.1M20 13h.1M12.5 19c2 2 5 2 7 0"/>',
+                moderate: '<circle cx="16" cy="16" r="10"/><path d="M12 13h.1M20 13h.1M12.5 19h7"/>',
+                'unhealthy-sg': '<circle cx="16" cy="16" r="10"/><path d="M12 13h.1M20 13h.1M7 17l4-1.2 5 1.2 5-1.2 4 1.2M10.5 17v6c3.4 2.2 7.6 2.2 11 0v-6M13 20h6M13 22h6"/>',
+                unhealthy: '<circle cx="16" cy="16" r="10"/><path d="M12 13h.1M20 13h.1M7 17l4-1.2 5 1.2 5-1.2 4 1.2M10.5 17v6c3.4 2.2 7.6 2.2 11 0v-6M13 20h6M13 22h6M16 18.5V24"/>',
+            };
+            return `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${faces[level]}</svg>`;
+        }
+
+        // ตำแหน่งบนเกจครึ่งวงกลม: สเกล 0–100 μg/m³ (ช่วงสีตามเกณฑ์ กรมควบคุมมลพิษ)
+        function gaugePoint(pm25) {
+            const p = Math.max(0, Math.min(pm25 / 100, 1));
+            const a = Math.PI * (1 - p);
+            return { x: 110 + 90 * Math.cos(a), y: 115 - 90 * Math.sin(a), p };
+        }
+
+        function formatTime(d) {
+            return d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
+        }
+
+        function updatePM25Display(pm25) {
+            const aqi = getAQILevel(pm25);
+            const pt = gaugePoint(pm25);
+            document.getElementById('pm25Value').textContent = pm25.toFixed(1);
+            // ไฮไลต์ระดับปัจจุบันในตารางคำแนะนำ (ส่วนความรู้ PM2.5)
+            document.querySelectorAll('.pk-level').forEach(el => el.classList.toggle('is-current', el.dataset.level === aqi.level));
+            document.getElementById('statusIcon').innerHTML = getAirStatusIcon(aqi.level);
+            document.getElementById('statusLevel').textContent = aqi.label;
+            document.getElementById('statusText').textContent = aqi.advice;
+            document.getElementById('gaugeMarker').style.transform = `translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px)`;
+            document.getElementById('pm25Quick').style.setProperty('--aqi-color', aqi.color);
+            document.getElementById('liveTime').textContent = formatTime(new Date());
+            const tile = document.getElementById('tilePm');
+            tile.firstChild.nodeValue = pm25.toFixed(1);
+            const marker = document.getElementById('aqiMarker');
+            marker.style.left = (pt.p * 100).toFixed(1) + '%';
+            marker.classList.add('on');
+        }
+
+        // ค่ารายจุด (การ์ดสด + หมุดบนแผนที่ย่อ + ไทล์อุณหภูมิ/ความชื้น)
+        function updateStations(rows) {
+            rows.forEach(r => {
+                if (!Number.isFinite(r.pm25)) return;
+                const color = getAQILevel(r.pm25).color;
+                const li = document.querySelector(`.station-list li[data-node="${r.nodeId}"]`);
+                if (li) { li.style.setProperty('--dot', color); li.querySelector('b').textContent = r.pm25.toFixed(1); }
+                const pin = document.querySelector(`[data-pin="${r.nodeId}"]`);
+                if (pin) { pin.style.setProperty('--dot', color); pin.querySelector('b').textContent = r.pm25.toFixed(1); }
+            });
+            const avg = key => {
+                const v = rows.map(r => r[key]).filter(Number.isFinite);
+                return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+            };
+            const t = avg('temperature'), h = avg('humidity');
+            if (t !== null) document.getElementById('tileTemp').firstChild.nodeValue = t.toFixed(1);
+            if (h !== null) document.getElementById('tileHum').firstChild.nodeValue = h.toFixed(0);
+        }
+
+        // ===== ค่า PM2.5 เฉลี่ยจากเซนเซอร์จริง (MQTT) =====
+        const MQTT_CONFIG = window.PKRU_MQTT_CONFIG;
+
+        // ข้อมูลจำลองระหว่างรอข้อมูลจริง (หยุดเองเมื่อมีข้อมูลจริงเข้ามา)
+        // 2026-10-07: ปิดไว้ — แสดงเฉพาะข้อมูลจริงจาก API
+        const USE_SIMULATION = false;
+        let simTimer = null;
+        // ค่าจำลองรายจุด (แบบเดียวกับแดชบอร์ด) — หยุดเองเมื่อมีข้อมูลจริง
+        const simNodes = ['node2', 'node3', 'node4'].map(id => ({
+            nodeId: id,
+            pm25: 12 + Math.random() * 20,
+            temperature: 29 + Math.random() * 5,
+            humidity: 65 + Math.random() * 20,
+        }));
+        const drift = (v, d, lo, hi) => Math.max(lo, Math.min(hi, v + (Math.random() - 0.5) * d));
+
+        function simulatePM25() {
+            simNodes.forEach(n => {
+                n.pm25 = drift(n.pm25, 4, 5, 60);
+                n.temperature = drift(n.temperature, 0.6, 24, 38);
+                n.humidity = drift(n.humidity, 2, 50, 95);
+            });
+            updatePM25Display(simNodes.reduce((a, n) => a + n.pm25, 0) / simNodes.length);
+            updateStations(simNodes);
+        }
+
+        if (USE_SIMULATION) {
+            setTimeout(() => { if (!simTimer) { simulatePM25(); simTimer = setInterval(simulatePM25, 5000); } }, 800);
+        }
+
+        function stopSim() { if (simTimer) { clearInterval(simTimer); simTimer = null; } }
+
+        const NODE_IDS = ['node2', 'node3', 'node4'];
+        const latest = {};
+
+        function refreshAverage() {
+            const values = NODE_IDS.map(id => latest[id] && latest[id].pm25).filter(v => Number.isFinite(v));
+            if (!values.length) return;
+            updatePM25Display(values.reduce((a, b) => a + b, 0) / values.length);
+            updateStations(NODE_IDS.filter(id => latest[id]).map(id => ({ nodeId: id, ...latest[id] })));
+        }
+
+        function setWaiting(text) {
+            if (document.getElementById('pm25Value').textContent === '--') {
+                document.getElementById('statusText').textContent = text;
+            }
+        }
+
+        function connectLanding() {
+            if (!MQTT_CONFIG || typeof mqtt === 'undefined') {
+                setWaiting('เชื่อมต่อเซนเซอร์ไม่ได้');
+                return;
+            }
+            const url = `${MQTT_CONFIG.protocol}://${MQTT_CONFIG.host}:${MQTT_CONFIG.port}${MQTT_CONFIG.path}`;
+            const options = { clientId: 'pkru_home_' + Math.random().toString(16).slice(2, 10), clean: true, connectTimeout: 10000, reconnectPeriod: 5000 };
+            if (MQTT_CONFIG.username) { options.username = MQTT_CONFIG.username; options.password = MQTT_CONFIG.password; }
+            const client = mqtt.connect(url, options);
+            const prefix = MQTT_CONFIG.topicPrefix;
+            const FIELD = { pm25: 'pm25', temperature: 'temperature', temp: 'temperature', humidity: 'humidity', hum: 'humidity' };
+            client.on('connect', () => {
+                client.subscribe(`${prefix}/+`);
+                client.subscribe(`${prefix}/+/+`);
+                setWaiting('รอข้อมูลจากเซนเซอร์...');
+            });
+            client.on('message', (topic, message) => {
+                const parts = topic.split('/');
+                const nodeId = parts[1];
+                if (!NODE_IDS.includes(nodeId)) return;
+                const text = message.toString().trim();
+                const cur = latest[nodeId] || (latest[nodeId] = {});
+                if (parts.length >= 3) {
+                    const field = FIELD[parts[2]];
+                    if (!field) return;
+                    let value;
+                    try { const j = JSON.parse(text); value = typeof j === 'number' ? j : parseFloat(j.value ?? j[field]); }
+                    catch { value = parseFloat(text); }
+                    if (Number.isFinite(value)) cur[field] = value;
+                } else {
+                    try {
+                        const j = JSON.parse(text);
+                        ['pm25', 'temperature', 'humidity'].forEach(k => { const v = parseFloat(j[k]); if (Number.isFinite(v)) cur[k] = v; });
+                    } catch { /* ไม่ใช่ JSON */ }
+                }
+                if (Number.isFinite(cur.pm25)) { stopSim(); refreshAverage(); }
+            });
+            client.on('offline', () => setWaiting('ขาดการเชื่อมต่อ กำลังลองใหม่...'));
+            client.on('error', () => setWaiting('เชื่อมต่อเซนเซอร์ไม่ได้ กำลังลองใหม่...'));
+        }
+
+        // ===== Aerolink API (แหล่งข้อมูลหลัก — ตั้งค่าที่ config.js) =====
+        const API = window.PKRU_API || { enabled: false };
+        let apiReal = false;
+
+        function showNoData(text) {
+            document.getElementById('pm25Value').textContent = '--';
+            document.getElementById('statusText').textContent = text;
+            document.getElementById('statusLevel').textContent = '';
+            document.getElementById('statusIcon').innerHTML = '';
+            document.getElementById('gaugeMarker').style.transform = 'translate(20px, 115px)';
+            document.getElementById('pm25Quick').style.setProperty('--aqi-color', '#64748b');
+            document.getElementById('aqiMarker').classList.remove('on');
+        }
+
+        async function pollLandingApi() {
+            try {
+                const rows = await API.latest({ fields: ['pm25', 'temperature', 'humidity'] });
+                const values = rows.map(r => r.pm25).filter(Number.isFinite);
+                if (values.length) {
+                    apiReal = true;
+                    stopSim();
+                    updatePM25Display(values.reduce((a, b) => a + b, 0) / values.length);
+                    updateStations(rows);
+                } else if (apiReal) {
+                    showNoData('เซนเซอร์ไม่ได้ส่งข้อมูลใน 10 นาทีที่ผ่านมา');
+                }
+            } catch (err) {
+                console.warn('[API]', err.message || err);
+                if (apiReal) showNoData('เชื่อมต่อเซนเซอร์ไม่ได้ กำลังลองใหม่...');
+            }
+        }
+
+        if (API.enabled) {
+            pollLandingApi();
+            setInterval(pollLandingApi, API.pollMs);
+        } else {
+            connectLanding();
+        }
+    </script>
+    <script src="weekly-history.js?v=20261007a"></script>
+    <script src="pm25-forecast.js?v=20261007a"></script>
+    <script src="weather-forecast.js?v=20261007b"></script>
+</body>
+</html>
